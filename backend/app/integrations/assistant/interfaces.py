@@ -35,7 +35,7 @@ class ProvedorLLMBase(ABC):
 
 
 class ProvedorLLMNaoConfigurado(ProvedorLLMBase):
-    """Estado explícito quando nenhum provedor local foi configurado."""
+    """Estado explícito quando nenhum provedor de IA foi configurado."""
 
     nome_provedor = "nao_configurado"
 
@@ -50,7 +50,8 @@ class ProvedorLLMNaoConfigurado(ProvedorLLMBase):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=(
-                "O provedor de IA local não está configurado. Configure o Ollama e "
-                "um modelo gratuito para responder às perguntas."
+                "O assistente de IA não está configurado. Defina "
+                "ASSISTENTE_LLM_PROVEDOR=groq, ASSISTENTE_GROQ_API_KEY e "
+                "ASSISTENTE_GROQ_MODELO para responder às perguntas."
             ),
         )

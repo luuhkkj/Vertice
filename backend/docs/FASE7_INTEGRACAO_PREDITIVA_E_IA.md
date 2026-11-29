@@ -1,6 +1,6 @@
 # Fase 7 — Integração com Modelo Preditivo e Assistente IA
 
-Este documento descreve a arquitetura implementada na **Fase 7** do projeto Vértice. Esta fase estabelece contratos, persistência, segurança, prevenção de *data leakage*, auditoria e preparação de contexto. O assistente generativo usa Ollama local e não envia dados pedagógicos a provedores externos.
+Este documento descreve a arquitetura implementada na **Fase 7** do projeto Vértice. Esta fase estabelece contratos, persistência, segurança, prevenção de *data leakage*, auditoria e preparação de contexto. O assistente generativo usa o Groq (serviço externo) e só envia dados pedagógicos depois da sanitização LGPD descrita em 4.3.
 
 ---
 
@@ -22,7 +22,7 @@ Gestor / Professor (JWT) ──▶ /api/v1/indicadores/gerais ◀─────
                         PostgreSQL: auditoria_consultas_ia
                                       │
                                       ▼
-                     ProvedorLLMBase -> Ollama local (/api/chat)
+                     ProvedorLLMBase -> Groq (/chat/completions)
 ```
 
 ---
@@ -106,11 +106,12 @@ Todos os cálculos reutilizam exclusivamente os serviços existentes do Vértice
   - Todas as tentativas são gravadas com `resultado_autorizacao` (`AUTORIZADO`, `NEGADO` ou `ERRO_EXECUCAO`), `motivo_decisao`, IDs estruturais, `filtros_utilizados`, `resumo_fontes_consultadas` e `criado_em`, sem armazenar PII, tokens ou texto livre de conversa.
   - Em falhas inesperadas durante a montagem do contexto, a transação principal sofre *rollback* e uma nova sessão isolada registra `ERRO_EXECUCAO` antes de retornar `HTTP 500`, evitando falso registro de `AUTORIZADO`.
 
-### 4.3 Provedor LLM local
-- `ProvedorLLMBase` define o contrato de integração; `ProvedorLLMOllama` usa `POST /api/chat` em um host local confiável.
-- A configuração é feita por `ASSISTENTE_LLM_PROVEDOR=ollama`, `ASSISTENTE_OLLAMA_BASE_URL`, `ASSISTENTE_OLLAMA_MODELO` e `ASSISTENTE_OLLAMA_TIMEOUT_SEGUNDOS`. Sem provedor/modelo, o status informa que o assistente está desabilitado e a consulta retorna `HTTP 503`.
-- A configuração padrão sugerida é o modelo gratuito `qwen2.5:3b`. Baixe-o uma vez com `ollama pull qwen2.5:3b` (execução nativa) ou `docker compose exec ollama ollama pull qwen2.5:3b` (Docker).
-- No Compose, defina `ASSISTENTE_LLM_PROVEDOR=ollama` no `.env` antes de iniciar os serviços, use `ASSISTENTE_OLLAMA_BASE_URL=http://ollama:11434` e execute `docker compose --profile assistente-local up -d --build` para incluir as alterações mais recentes da aplicação.
+### 4.3 Provedor LLM (Groq)
+- `ProvedorLLMBase` define o contrato de integração; `ProvedorLLMGroq` usa `POST {base_url}/chat/completions` (API compatível com OpenAI, header `Authorization: Bearer`, streaming por SSE) e é o único provedor.
+- A configuração é feita por `ASSISTENTE_LLM_PROVEDOR=groq`, `ASSISTENTE_GROQ_API_KEY`, `ASSISTENTE_GROQ_MODELO`, `ASSISTENTE_GROQ_BASE_URL` (HTTPS obrigatório em produção) e `ASSISTENTE_GROQ_TIMEOUT_SEGUNDOS`. O padrão do código é `desativado`; sem provedor/modelo/chave, o status informa que o assistente está desabilitado e a consulta retorna `HTTP 503`. A chave nunca é registrada em log.
+- Erros do Groq viram mensagens em português: `401/403` → `502` (chave inválida; nunca `401`, para não deslogar o usuário), `429` → `429` (limite gratuito, com `Retry-After` quando informado), timeout → `504`, falha de rede → `503`.
+- **Sanitização LGPD (`sanitizacao.py`)**: antes de qualquer envio, a requisição passa por `sanitizar_requisicao`: ids internos são removidos (só `codigo_anonimo` segue), CPF/e-mail/telefone/matrícula/UUID em texto livre (pergunta, histórico, descrição de acompanhamentos e documentos) são mascarados, nomes de usuários conhecidos viram `[PESSOA_n]` e os nomes dos anexos viram `documento_N.ext`. O adaptador recusa requisições sem `sanitizacao_aplicada` e confere o payload final. Limite conhecido: nomes de estudantes digitados à mão não são detectáveis (o banco guarda apenas `codigo_anonimo`).
+- **Auditoria**: o registro da consulta (`filtros_utilizados`) recebe `provedor_llm`, `modelo_llm`, `sanitizacao_aplicada` e `campos_mascarados` (somente contagens por tipo), nunca texto.
 - Cada consulta remonta o contexto autorizado no backend. UUIDs internos são removidos do prompt; para contexto individual o modelo recebe o código anonimizado, indicadores e registros autorizados. O histórico recente fica apenas na sessão do frontend e não é persistido como conversa.
 - O prompt exige respostas baseadas nos dados disponíveis, explicitação de lacunas, separação entre observações e previsões e revisão humana. As respostas incluem fontes consultadas e aviso de que previsões não são certezas.
 - O endpoint `POST /api/v1/assistente/consultar-arquivos` aceita até cinco anexos PDF, DOCX, TXT, CSV ou XLSX (5 MB por arquivo e 10 MB no total). O backend extrai texto em memória, limita o conteúdo enviado ao modelo e não persiste os anexos nem seu texto na auditoria. Documentos digitalizados sem camada de texto não têm OCR; não anexe dados pessoais identificáveis.
@@ -121,5 +122,5 @@ Todos os cálculos reutilizam exclusivamente os serviços existentes do Vértice
 
 1. O fluxo automatizado desacoplado reside em `backend/app/integrations/prediction/pipeline/` (`config.py`, `extrator.py`, `transformador.py`, `executor.py`, `cliente_api.py` e `agendador.py`), utilizando uma única credencial `X-Service-Token` (`VERTICE_ML_SERVICE_TOKEN`) que identifica automaticamente escola e modelo em `GET /api/v1/previsoes/exportacao-inferencia` e envia previsões `RISCO_ACADEMICO` para `POST /api/v1/previsoes/lote`.
 2. A emissão de credenciais `vtx_ml_*` permanece **estritamente manual** pelo perfil `administrador`, e o protótipo `poc-risco-academico-uci-v1` segue sem validação científica para estudantes reais do Vértice. Consulte [PIPELINE_ML.md](PIPELINE_ML.md), [CONFIGURACAO_CREDENCIAIS_ML.md](CONFIGURACAO_CREDENCIAIS_ML.md), [EXECUCAO_PIPELINE_ML.md](EXECUCAO_PIPELINE_ML.md), [VALIDACAO_MODELO_ML.md](VALIDACAO_MODELO_ML.md) e [TROUBLESHOOTING_ML.md](TROUBLESHOOTING_ML.md).
-3. O Ollama e o modelo devem estar instalados/baixados e acessíveis pelo backend; a primeira inferência pode demorar enquanto o modelo é carregado.
+3. O Groq é um serviço externo: o backend precisa de acesso HTTPS à internet e a camada gratuita tem limite de requisições/tokens (resposta `429` quando atingido).
 4. Políticas dinâmicas de limiares por faixa (`politica_classificacao_versao`) e explicabilidade detalhada (*SHAP / feature contributions*) podem trafegar via `metadados_tecnicos` seguindo a política anti-leakage.

@@ -1,5 +1,4 @@
 from pathlib import Path
-import sys
 import unittest
 
 from streamlit.testing.v1 import AppTest

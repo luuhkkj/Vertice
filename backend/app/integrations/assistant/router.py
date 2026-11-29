@@ -2,6 +2,7 @@
 Roteador FastAPI para o módulo do Assistente Inteligente e Contexto IA (Fase 7).
 """
 
+import json
 from typing import Optional
 import uuid
 
@@ -27,11 +28,13 @@ from app.integrations.assistant.documents import (
     MAX_BYTES_TOTAL_ASSISTENTE,
     extrair_documentos_assistente,
 )
+from app.integrations.assistant.interfaces import ProvedorLLMBase
 from app.integrations.assistant.models import ResultadoAutorizacaoIA
 from app.integrations.assistant.schemas import (
     AuditoriaConsultaIAResponse,
     ContextoAssistenteEstruturado,
     MensagemConversaLLM,
+    RequisicaoAssistenteLLM,
     RespostaAssistenteLLM,
     SolicitacaoContextoAssistente,
     StatusAssistenteResponse,
@@ -40,6 +43,24 @@ from app.integrations.assistant.service import AssistenteContextoService
 from app.modules.usuarios.models import Usuario
 
 router = APIRouter()
+
+
+def _eventos_sse(provedor: ProvedorLLMBase, requisicao: RequisicaoAssistenteLLM):
+    """Converte os fragmentos do provedor em eventos SSE (`data: {...}`)."""
+    try:
+        for fragmento in provedor.gerar_resposta_stream(requisicao):
+            if isinstance(fragmento, str):
+                yield f"data: {json.dumps({'conteudo': fragmento}, ensure_ascii=False)}\n\n"
+            elif isinstance(fragmento, dict):
+                yield f"data: {json.dumps(fragmento, ensure_ascii=False)}\n\n"
+        yield "data: [DONE]\n\n"
+    except HTTPException as exc:
+        yield f"data: {json.dumps({'erro': exc.detail}, ensure_ascii=False)}\n\n"
+        yield "data: [DONE]\n\n"
+    except Exception as exc:
+        erro = f"Erro na resposta do assistente: {type(exc).__name__}"
+        yield f"data: {json.dumps({'erro': erro}, ensure_ascii=False)}\n\n"
+        yield "data: [DONE]\n\n"
 
 
 class ConsultaAssistentePromptRequest(SolicitacaoContextoAssistente):
@@ -84,7 +105,7 @@ def construir_contexto_assistente(
 @router.post(
     "/consultar",
     response_model=RespostaAssistenteLLM,
-    summary="Responder com contexto autorizado usando Ollama local",
+    summary="Responder com contexto autorizado e sanitizado usando o provedor de IA (Groq)",
 )
 def consultar_assistente_llm(
     dados: ConsultaAssistentePromptRequest,
@@ -102,47 +123,25 @@ def consultar_assistente_llm(
 
 @router.post(
     "/consultar-stream",
-    summary="Responder progressivamente com contexto autorizado usando Ollama local",
+    summary="Responder progressivamente com contexto autorizado e sanitizado (Groq)",
 )
 def consultar_assistente_llm_stream(
     dados: ConsultaAssistentePromptRequest,
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(get_current_user),
 ) -> StreamingResponse:
-    provedor = AssistenteContextoService._criar_provedor_para_stream()
-    contexto, _ = AssistenteContextoService.obter_ou_construir_contexto_autorizado(
+    provedor, requisicao = AssistenteContextoService.preparar_requisicao_llm(
         db=db,
         solicitacao=dados,
-        usuario=current_user,
-    )
-
-    from app.integrations.assistant.schemas import RequisicaoAssistenteLLM
-
-    requisicao = RequisicaoAssistenteLLM(
         pergunta_usuario=dados.pergunta_usuario,
-        contexto=contexto,
+        usuario=current_user,
         historico_mensagens=dados.historico_mensagens,
-        documentos_anexados=[],
+        provedor=AssistenteContextoService._criar_provedor_para_stream(),
     )
-
-    def eventos():
-        import json
-
-        try:
-            for fragmento in provedor.gerar_resposta_stream(requisicao):
-                if isinstance(fragmento, str):
-                    yield f"data: {json.dumps({'conteudo': fragmento}, ensure_ascii=False)}\n\n"
-                elif isinstance(fragmento, dict):
-                    yield f"data: {json.dumps(fragmento, ensure_ascii=False)}\n\n"
-            yield "data: [DONE]\n\n"
-        except HTTPException as exc:
-            yield f"data: {json.dumps({'erro': exc.detail}, ensure_ascii=False)}\n\n"
-            yield "data: [DONE]\n\n"
-        except Exception as exc:
-            yield f"data: {json.dumps({'erro': f'Erro na resposta do assistente: {type(exc).__name__}'}, ensure_ascii=False)}\n\n"
-            yield "data: [DONE]\n\n"
-
-    return StreamingResponse(eventos(), media_type="text/event-stream")
+    return StreamingResponse(
+        _eventos_sse(provedor, requisicao),
+        media_type="text/event-stream",
+    )
 
 
 @router.post(
@@ -194,40 +193,19 @@ def consultar_assistente_arquivos_stream(
             arquivo.file.close()
 
     documentos = extrair_documentos_assistente(entradas)
-    provedor = AssistenteContextoService._criar_provedor_para_stream()
-    contexto, _ = AssistenteContextoService.obter_ou_construir_contexto_autorizado(
+    provedor, requisicao = AssistenteContextoService.preparar_requisicao_llm(
         db=db,
         solicitacao=dados,
-        usuario=current_user,
-    )
-
-    from app.integrations.assistant.schemas import RequisicaoAssistenteLLM
-
-    requisicao = RequisicaoAssistenteLLM(
         pergunta_usuario=dados.pergunta_usuario,
-        contexto=contexto,
+        usuario=current_user,
         historico_mensagens=dados.historico_mensagens,
         documentos_anexados=documentos,
+        provedor=AssistenteContextoService._criar_provedor_para_stream(),
     )
-
-    def eventos():
-        import json
-
-        try:
-            for fragmento in provedor.gerar_resposta_stream(requisicao):
-                if isinstance(fragmento, str):
-                    yield f"data: {json.dumps({'conteudo': fragmento}, ensure_ascii=False)}\n\n"
-                elif isinstance(fragmento, dict):
-                    yield f"data: {json.dumps(fragmento, ensure_ascii=False)}\n\n"
-            yield "data: [DONE]\n\n"
-        except HTTPException as exc:
-            yield f"data: {json.dumps({'erro': exc.detail}, ensure_ascii=False)}\n\n"
-            yield "data: [DONE]\n\n"
-        except Exception as exc:
-            yield f"data: {json.dumps({'erro': f'Erro na resposta do assistente: {type(exc).__name__}'}, ensure_ascii=False)}\n\n"
-            yield "data: [DONE]\n\n"
-
-    return StreamingResponse(eventos(), media_type="text/event-stream")
+    return StreamingResponse(
+        _eventos_sse(provedor, requisicao),
+        media_type="text/event-stream",
+    )
 
 
 @router.post(

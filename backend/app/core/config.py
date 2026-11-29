@@ -6,9 +6,9 @@ Não possui chaves JWT ou credenciais de banco de dados padrão fixas no código
 
 from pathlib import Path
 from typing import Annotated, Any, Literal
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlsplit
 
-from pydantic import BeforeValidator, Field, computed_field, model_validator
+from pydantic import BeforeValidator, Field, SecretStr, computed_field, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -96,11 +96,14 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 
-    # Assistente IA (modelo local, sem envio de dados a provedores externos)
-    ASSISTENTE_LLM_PROVEDOR: Literal["desativado", "ollama"] = "desativado"
-    ASSISTENTE_OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
-    ASSISTENTE_OLLAMA_MODELO: str = ""
-    ASSISTENTE_OLLAMA_TIMEOUT_SEGUNDOS: int = Field(default=120, ge=1, le=600)
+    # Assistente IA. Seguro por padrão: "desativado". Com "groq", as perguntas são
+    # enviadas ao Groq (serviço externo) somente após a sanitização de dados pessoais.
+    ASSISTENTE_LLM_PROVEDOR: Literal["desativado", "groq"] = "desativado"
+    # Sem valor padrão: a chave vem apenas do ambiente (nunca do código ou do repositório).
+    ASSISTENTE_GROQ_API_KEY: SecretStr | None = None
+    ASSISTENTE_GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
+    ASSISTENTE_GROQ_MODELO: str = ""
+    ASSISTENTE_GROQ_TIMEOUT_SEGUNDOS: int = Field(default=30, ge=1, le=300)
     ASSISTENTE_CONTEXTO_CACHE_TTL_SEGUNDOS: int = Field(default=120, ge=10, le=900)
     ASSISTENTE_CONTEXTO_CACHE_MAX_ITENS: int = Field(default=64, ge=1, le=1000)
 
@@ -143,6 +146,25 @@ class Settings(BaseSettings):
                 "Configuração de banco de dados incompleta: defina DATABASE_URL ou "
                 "(POSTGRES_SERVER, POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB) no ambiente."
             )
+
+        if env_norm in ("production", "prod") and self.ASSISTENTE_LLM_PROVEDOR == "groq":
+            chave_groq = (
+                self.ASSISTENTE_GROQ_API_KEY.get_secret_value().strip()
+                if self.ASSISTENTE_GROQ_API_KEY
+                else ""
+            )
+            if not chave_groq:
+                raise ValueError(
+                    "ASSISTENTE_LLM_PROVEDOR=groq exige ASSISTENTE_GROQ_API_KEY definida em produção."
+                )
+            if urlsplit(self.ASSISTENTE_GROQ_BASE_URL.strip()).scheme != "https":
+                raise ValueError(
+                    "ASSISTENTE_GROQ_BASE_URL deve usar HTTPS em produção."
+                )
+            if not self.ASSISTENTE_GROQ_MODELO.strip():
+                raise ValueError(
+                    "ASSISTENTE_LLM_PROVEDOR=groq exige ASSISTENTE_GROQ_MODELO definido em produção."
+                )
 
         if env_norm in ("production", "prod"):
             if self.DEBUG:

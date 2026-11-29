@@ -1,182 +1,61 @@
-Assistente de IA do Vértice
+Assistente de IA do Vértice (Groq)
 
-1. O que mudou no projeto
+1. Visão geral
 
-1.1. Assistente de IA
+O Assistente de IA responde perguntas pedagógicas usando indicadores autorizados e auditados do Vértice. O único provedor é o Groq (https://api.groq.com/openai/v1, API compatível com OpenAI), serviço externo com camada gratuita. O padrão do código é ASSISTENTE_LLM_PROVEDOR=desativado: nada é enviado a terceiros até que o provedor seja configurado explicitamente.
 
-Foi implementada a integração com o Ollama local, permitindo a utilização de modelos de inteligência artificial sem depender de provedores externos.
+Módulos principais (backend/app/integrations/assistant/):
 
-As principais alterações incluem:
+groq.py: adaptador ProvedorLLMGroq (resposta única e streaming por SSE).
 
-Integração com contexto autorizado e auditado.
+contexto_llm.py: montagem do contexto e do prompt de sistema.
 
-Geração de respostas e envio de anexos.
+sanitizacao.py: sanitização LGPD aplicada antes de qualquer envio.
 
-Melhorias na interface e no tratamento de timeouts e erros.
+documents.py: extração de texto de anexos (PDF, DOCX, TXT, CSV, XLSX).
 
-Atualizações nos arquivos assistente_ia.py, api_client.py e assistente_ia.css.
+service.py: autorização, auditoria e seleção do provedor.
 
-Ampliação dos contratos e das rotas do backend.
+2. Como habilitar
 
-Criação dos módulos documents.py e ollama.py, responsáveis pela extração de documentos e pela integração local com o modelo de IA.
+Defina no ambiente do backend (no Render, em Environment; localmente, no .env):
 
-1.2. Predição de risco
+ASSISTENTE_LLM_PROVEDOR=groq
+ASSISTENTE_GROQ_API_KEY=<chave criada em console.groq.com>
+ASSISTENTE_GROQ_MODELO=<modelo, por exemplo llama-3.3-70b-versatile>
 
-Foi desenvolvida uma estrutura de treinamento e comparação de modelos para predição de risco, contemplando:
+Opcionais: ASSISTENTE_GROQ_BASE_URL (padrão https://api.groq.com/openai/v1; HTTPS obrigatório em produção) e ASSISTENTE_GROQ_TIMEOUT_SEGUNDOS (padrão 30).
 
-Treinamento de um modelo baseline.
+Em produção, o backend não inicia com o provedor groq sem chave, sem modelo ou sem HTTPS. A chave nunca deve ser commitada nem registrada em log. O Ollama não é necessário.
 
-Treinamento de Regressão Logística.
+3. Privacidade e LGPD
 
-Treinamento de Random Forest.
+Os dados são de estudantes menores de idade. Antes de qualquer envio ao Groq:
 
-Comparação de métricas de desempenho.
+Somente codigo_anonimo segue no contexto; ids internos são removidos.
 
-Implementação de uma função de inferência.
+CPF, e-mail, telefone, matrícula/RA/RG e UUIDs em texto livre (pergunta, histórico, descrição de acompanhamentos e documentos anexados) são mascarados.
 
-Prevenção de vazamento temporal (data leakage).
+Nomes de usuários conhecidos no banco são trocados por códigos ([PESSOA_1]).
 
-A implementação está concentrada nos arquivos treinar_modelo_risco.py e modelo_risco.py.
+Nomes de arquivos anexados viram documento_N.ext.
 
-Importante: Conforme documentado em RELATORIO_MODELO_RISCO.md, os rótulos utilizados são derivados de uma base pública e não representam uma validação de risco real dos estudantes do Vértice.
+Documentos anexados só são enviados depois de sanitizados.
 
-1.3. Configuração e documentação
+Limite conhecido: o banco não guarda nome de estudante (apenas codigo_anonimo); por isso um nome de aluno digitado à mão em texto livre não pode ser reconhecido automaticamente. O frontend exibe um aviso para não digitar dados pessoais.
 
-Foram realizadas atualizações na infraestrutura e na documentação do projeto, incluindo:
+Auditoria: cada consulta registra em filtros_utilizados o provedor usado (provedor_llm), o modelo, sanitizacao_aplicada e campos_mascarados (apenas contagens por tipo), sem gravar texto.
 
-Atualização do docker-compose.yml.
+4. Erros comuns
 
-Atualização das dependências.
+503: provedor, chave ou modelo não configurados, modelo inexistente ou falha de rede com o Groq.
 
-Revisão dos contratos da API.
+429: limite da camada gratuita do Groq atingido; aguarde e tente novamente.
 
-Atualização dos arquivos README.
+502: chave de API recusada pelo Groq (revise ASSISTENTE_GROQ_API_KEY) ou resposta inválida do provedor.
 
-Revisão dos documentos de arquitetura, instalação e manutenção.
+504: o Groq excedeu ASSISTENTE_GROQ_TIMEOUT_SEGUNDOS.
 
-1.4. Testes
+5. Predição de risco
 
-Foram adicionados novos testes para garantir o funcionamento das funcionalidades implementadas, incluindo:
-
-Testes de anexos.
-
-Testes de integração com o Ollama.
-
-Testes do modelo de predição de risco.
-
-Atualizações nos testes de integração existentes.
-
-2. Como habilitar o Assistente de IA local
-
-Esta seção apresenta os procedimentos necessários para configurar e executar o Assistente de IA utilizando o Ollama localmente por meio do Docker.
-
-2.1. Pré-requisitos
-
-Antes de iniciar a configuração, verifique se o ambiente atende aos seguintes requisitos:
-
-Docker Desktop instalado e em execução, com Docker Compose disponível.
-
-Conexão com a internet para baixar as imagens Docker e o modelo durante a primeira instalação.
-
-Espaço em disco suficiente para armazenar o modelo qwen2.5:3b (aproximadamente 1,9 GB no ambiente verificado).
-
-Memória RAM suficiente para carregar o modelo.
-
-Observações sobre desempenho:
-
-O modelo funciona utilizando CPU, porém as respostas podem ser mais lentas. No ambiente testado, o Ollama utilizou aproximadamente 4,2 GB de memória durante a inferência.
-
-Não é necessário instalar o Ollama nativamente nem configurar uma chave de API ao utilizar o perfil Docker apresentado neste documento.
-
-2.2. Configurar o arquivo .env da raiz
-
-Caso o arquivo .env ainda não exista, copie o arquivo .env.example para .env, na raiz do projeto.
-
-Também é necessário preencher as configurações obrigatórias do banco de dados e definir a SECRET_KEY, conforme as instruções disponíveis no próprio template.
-
-Em seguida, altere e mantenha as seguintes configurações para a execução via Docker Compose:
-
-# Provedor de IA
-ASSISTENTE_LLM_PROVEDOR=ollama
-
-# Configurações do Ollama no Docker Compose
-ASSISTENTE_OLLAMA_BASE_URL=http://ollama:11434
-ASSISTENTE_OLLAMA_MODELO=qwen2.5:3b
-
-
-Atenção: Não envie o arquivo .env real para o GitHub, pois ele pode conter informações sensíveis. Apenas o arquivo .env.example, sem segredos ou credenciais, deve ser versionado.
-
-2.3. Iniciar os serviços
-
-Com as configurações concluídas, abra o terminal na raiz do projeto e execute o seguinte comando:
-
-docker compose --profile assistente-local up -d --build
-
-
-Esse comando inicia os serviços necessários, incluindo o Ollama, por meio do perfil assistente-local.
-
-O parâmetro --build recompila os serviços da aplicação utilizando o código local atualizado.
-
-2.4. Baixar o modelo de IA
-
-Após iniciar os serviços, execute o comando abaixo para baixar o modelo utilizado pelo assistente:
-
-docker compose --profile assistente-local exec ollama ollama pull qwen2.5:3b
-
-
-O modelo será armazenado no volume Docker do Ollama, portanto não será necessário baixá-lo novamente a cada inicialização.
-
-2.5. Verificar a instalação
-
-Após concluir o download, é importante verificar se os serviços estão funcionando corretamente.
-
-Verificar o estado dos containers:
-
-docker compose --profile assistente-local ps
-
-
-Verificar se o modelo foi instalado:
-
-docker compose --profile assistente-local exec ollama ollama list
-
-
-Se os serviços estiverem funcionando corretamente:
-
-API (Health Check): http://localhost:8000/health
-
-Interface do sistema Vértice: http://localhost:8501
-
-3. Observações importantes
-
-O Ollama e o modelo de inteligência artificial são executados localmente por meio do Docker. Portanto, não é necessária uma conta ou chave de API de um provedor externo.
-
-A primeira resposta do assistente pode demorar um pouco mais devido ao carregamento inicial do modelo na memória.
-
-Em ambientes que utilizam CPU, perguntas mais objetivas tendem a apresentar respostas mais rápidas.
-
-O assistente permite o envio de anexos nos formatos PDF, DOCX, TXT, CSV e XLSX, respeitando os limites definidos pela aplicação.
-
-Arquivos PDF digitalizados, que não possuem texto selecionável, não são processados por OCR.
-
-Privacidade: Não envie documentos que contenham nomes, números de matrícula ou outros dados pessoais identificáveis.
-
-Revisão humana: As respostas geradas pelo modelo devem ser revisadas por um profissional, pois não representam decisões pedagógicas automáticas.
-
-3.1. Solução de problemas
-
-Caso o assistente apresente erros de configuração ou timeout, recomenda-se verificar:
-
-Se a variável ASSISTENTE_LLM_PROVEDOR está definida corretamente como ollama.
-
-Se os containers estão em execução.
-
-Se o modelo foi baixado e está disponível.
-
-Se os logs dos serviços apresentam algum erro.
-
-Para consultar os logs dos serviços backend e ollama, execute:
-
-docker compose --profile assistente-local logs --tail 100 backend ollama
-
-
-Após identificar e corrigir possíveis problemas, tente acessar novamente a interface do sistema.
+A estrutura de treinamento e comparação de modelos de risco (baseline, Regressão Logística e Random Forest, com prevenção de vazamento temporal) está em treinar_modelo_risco.py e modelo_risco.py. Conforme RELATORIO_MODELO_RISCO.md, os rótulos vêm de uma base pública e não representam validação de risco real dos estudantes do Vértice.

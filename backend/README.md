@@ -486,7 +486,7 @@ EST-2026-003,Turma 2A,MAT,2026,1º Bimestre,92.0,3,9.0,9.0,9.5,8.5,0,Nao,Aprovad
 - **Módulo Assistente IA (`app/integrations/assistant/`):**
   - `AssistenteContextoService` (`POST /api/v1/assistente/contexto`) constrói pacotes estruturados e anonimizados nos níveis `ESCOLA`, `TURMA` e `INDIVIDUAL` reutilizando exclusivamente os serviços reais do Vértice (`IndicadoresGeraisService`, `IndicadoresAvaliacoesService`, `IndicadoresParticipacaoService`, `PredictionService`, `EstudanteService`, `AcompanhamentoService`).
   - Auditoria persistente (`auditoria_consultas_ia` / `GET /api/v1/assistente/auditoria`) registra tanto consultas autorizadas (`AUTORIZADO`) quanto negadas (`NEGADO`), sem armazenar PII ou tokens.
-  - `POST /api/v1/assistente/consultar` usa Ollama local e contexto autorizado; configure `ASSISTENTE_LLM_PROVEDOR=ollama` e `ASSISTENTE_OLLAMA_MODELO` após instalar e baixar um modelo gratuito. Sem provedor configurado, o endpoint retorna `503`.
+  - `POST /api/v1/assistente/consultar` usa o Groq com contexto autorizado e sanitizado; configure `ASSISTENTE_LLM_PROVEDOR=groq`, `ASSISTENTE_GROQ_API_KEY` e `ASSISTENTE_GROQ_MODELO`. Sem provedor configurado, o endpoint retorna `503`. A auditoria registra o provedor usado e se a sanitização foi aplicada (apenas contagens, nunca texto).
 - **Documentação Detalhada:** ver `docs/FASE7_INTEGRACAO_PREDITIVA_E_IA.md`.
 
 ---
