@@ -11,7 +11,6 @@ from components.chat import balao
 from components.layout import titulo_pagina
 from data.api_client import (
     construir_contexto_assistente_api,
-    consultar_assistente_ia_api,
     consultar_assistente_ia_stream_api,
     consultar_status_assistente_api,
     listar_estudantes_api,
@@ -154,6 +153,7 @@ def render():
         return
     status_info = resp_status.dados if (resp_status.ok and isinstance(resp_status.dados, dict)) else {}
     provedor_ativo = bool(status_info.get("provedor_llm_configurado"))
+    provedor_externo = provedor_ativo and status_info.get("provedor_nome") == "groq"
 
     usuario_api = st.session_state.get("usuario_api") or {}
     papel = str(usuario_api.get("papel") or st.session_state.get("papel_api") or "").strip().lower()
@@ -194,8 +194,13 @@ def render():
 
         if not provedor_ativo:
             st.warning(
-                "O assistente está indisponível no momento. Verifique o serviço Ollama local "
-                "e tente novamente."
+                "O assistente está indisponível no momento. Verifique se o provedor de IA "
+                "está configurado no servidor e tente novamente."
+            )
+        elif provedor_externo:
+            st.caption(
+                ":material/info: As perguntas são processadas por um serviço externo (Groq). "
+                "Não digite dados pessoais, como nomes de estudantes, CPF, e-mail ou telefone."
             )
 
         if papel == "administrador":
@@ -331,8 +336,9 @@ def render():
                     )
                     st.caption(
                         "PDF, DOCX, TXT, CSV ou XLSX; até 5 arquivos, 5 MB por arquivo "
-                        "e 10 MB no total. Os anexos são processados temporariamente e "
-                        "enviados ao Ollama local, que analisa até 6.000 caracteres no "
+                        "e 10 MB no total. Os anexos são processados temporariamente e, "
+                        "após a remoção automática de dados pessoais, enviados ao provedor "
+                        "de IA (serviço externo), que analisa até 6.000 caracteres no "
                         "total. Evite dados pessoais identificáveis."
                     )
                     if arquivos_carregados:

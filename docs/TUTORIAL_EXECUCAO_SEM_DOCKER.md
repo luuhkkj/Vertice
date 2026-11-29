@@ -6,7 +6,7 @@ Este tutorial orienta passo a passo como instalar os pré-requisitos, configurar
 - **Backend FastAPI + Alembic** (API REST, autenticação, migrações e auditoria)
 - **Frontend Streamlit** (interface web por perfil RBAC)
 - **Pipeline Automatizado de Machine Learning** (extração, inferência e persistência de previsões com token único)
-- **Assistente de IA Local com Ollama** *(opcional)*
+- **Assistente de IA via Groq** *(opcional; serviço externo)*
 
 ---
 
@@ -15,8 +15,8 @@ Este tutorial orienta passo a passo como instalar os pré-requisitos, configurar
 ### 1.1 Hardware
 | Cenário | CPU | Memória RAM | Espaço Livre em Disco | Sistemas Suportados |
 | :--- | :--- | :--- | :--- | :--- |
-| **Mínimo (sem IA local)** | 2 núcleos (64 bits) | 8 GB | 5 GB | Windows 10/11, Linux (Ubuntu/Debian/Fedora), macOS |
-| **Recomendado (com Assistente IA / Ollama)** | 4+ núcleos | 16 GB | 10 GB+ | Windows 10/11, Linux, macOS |
+| **Mínimo (sem assistente de IA)** | 2 núcleos (64 bits) | 8 GB | 5 GB | Windows 10/11, Linux (Ubuntu/Debian/Fedora), macOS |
+| **Recomendado** | 4+ núcleos | 16 GB | 10 GB+ | Windows 10/11, Linux, macOS |
 
 ### 1.2 Softwares Obrigatórios
 1. **Git (`2.30+`)**
@@ -32,7 +32,7 @@ Este tutorial orienta passo a passo como instalar os pré-requisitos, configurar
    - macOS (Homebrew): `brew install postgresql@16`
 
 ### 1.3 Software Opcional (Apenas para o Assistente de IA)
-- **Ollama** (gratuito e local): https://ollama.com/download
+- **Chave de API do Groq** (camada gratuita): https://console.groq.com
   - Se não desejar utilizar o Assistente de IA no momento, mantenha `ASSISTENTE_LLM_PROVEDOR=desativado` no `backend/.env` — todo o restante da plataforma funcionará normalmente.
 
 ### 1.4 Dependências Python (instaladas nos ambientes virtuais)
@@ -136,9 +136,10 @@ ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=60
 
 ASSISTENTE_LLM_PROVEDOR=desativado
-ASSISTENTE_OLLAMA_BASE_URL=http://127.0.0.1:11434
-ASSISTENTE_OLLAMA_MODELO=qwen2.5:3b
-ASSISTENTE_OLLAMA_TIMEOUT_SEGUNDOS=180
+ASSISTENTE_GROQ_API_KEY=
+ASSISTENTE_GROQ_BASE_URL=https://api.groq.com/openai/v1
+ASSISTENTE_GROQ_MODELO=
+ASSISTENTE_GROQ_TIMEOUT_SEGUNDOS=30
 ```
 
 ---
@@ -298,22 +299,21 @@ Com os estudantes e notas do `1º Bimestre` importados para a escola:
 
 ---
 
-## 10. Passo 9 (Opcional) — Habilitar o Assistente de IA Local com Ollama
+## 10. Passo 9 (Opcional) — Habilitar o Assistente de IA (Groq)
 
 Para habilitar o chat do **Assistente IA** sem Docker:
 
-1. Instale o **Ollama** nativo para seu sistema operacional: https://ollama.com/download
-2. Em um terminal, baixe o modelo configurado por padrão:
-   ```powershell
-   ollama pull qwen2.5:3b
-   ```
-   *(O serviço local do Ollama responde em `http://127.0.0.1:11434`.)*
-3. Edite `backend/.env` alterando:
+1. Crie uma chave de API gratuita em https://console.groq.com (a chave é um segredo: **nunca a commite**).
+2. Edite `backend/.env` (arquivo ignorado pelo Git):
    ```env
-   ASSISTENTE_LLM_PROVEDOR=ollama
+   ASSISTENTE_LLM_PROVEDOR=groq
+   ASSISTENTE_GROQ_API_KEY=COLE_AQUI_A_CHAVE
+   ASSISTENTE_GROQ_MODELO=llama-3.3-70b-versatile
    ```
-4. Reinicie o servidor `uvicorn` no **Terminal 1** (`Ctrl+C` e execute novamente o comando do Passo 5).
-5. Acesse **Assistente IA** no menu lateral com um perfil **Gestor** ou **Professor**.
+3. Reinicie o servidor `uvicorn` no **Terminal 1** (`Ctrl+C` e execute novamente o comando do Passo 5).
+4. Acesse **Assistente IA** no menu lateral com um perfil **Gestor** ou **Professor**.
+
+> O Groq é um serviço externo: as perguntas só saem do servidor depois da sanitização de dados pessoais, e o frontend orienta a não digitar dados pessoais.
 
 ---
 

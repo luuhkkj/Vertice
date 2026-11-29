@@ -28,6 +28,35 @@ class AssistantAuditRepository:
         return registro
 
     @staticmethod
+    def registrar_uso_llm(
+        db: Session,
+        auditoria_id: uuid.UUID,
+        provedor: str,
+        modelo: Optional[str],
+        sanitizacao_aplicada: bool,
+        campos_mascarados: dict[str, int],
+    ) -> None:
+        """Anexa à auditoria qual provedor foi usado e se houve sanitização.
+
+        Grava apenas nomes de provedor/modelo e CONTAGENS por tipo de dado mascarado;
+        nunca o texto original nem o sanitizado.
+        """
+        registro = db.get(AuditoriaConsultaIA, auditoria_id)
+        if registro is None:
+            return
+        filtros = dict(registro.filtros_utilizados or {})
+        filtros.update(
+            {
+                "provedor_llm": provedor,
+                "modelo_llm": modelo,
+                "sanitizacao_aplicada": sanitizacao_aplicada,
+                "campos_mascarados": dict(campos_mascarados),
+            }
+        )
+        registro.filtros_utilizados = filtros  # nova referência: o JSON é detectado como alterado
+        db.commit()
+
+    @staticmethod
     def listar(
         db: Session,
         escola_id: Optional[uuid.UUID] = None,

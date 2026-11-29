@@ -873,7 +873,7 @@ def test_consultar_assistente_aguarda_timeout_configurado_com_margem(
         chamada.update(kwargs)
         return api_client.RespostaAPI(ok=True)
 
-    monkeypatch.setenv("ASSISTENTE_OLLAMA_TIMEOUT_SEGUNDOS", "180")
+    monkeypatch.setenv("ASSISTENTE_GROQ_TIMEOUT_SEGUNDOS", "180")
     monkeypatch.setattr(api_client, "requisitar_api", requisitar_fake)
 
     try:
