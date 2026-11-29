@@ -8,7 +8,7 @@ Cobre integralmente:
    integração com `/indicadores/gerais`, comportamento sem previsões e isolamento rigoroso de escopo.
 4. Prevenção estrita de Data Leakage (`situacao_final`, pós-desfecho, PII, catálogo oficial e regras extensíveis).
 5. Camada de contexto estruturado do Assistente IA (`ESCOLA`, `TURMA`, `INDIVIDUAL`), reutilização de
-   serviços reais, provedor Ollama local, isolamento RBAC e auditoria persistente
+   serviços reais, provedor LLM simulado, isolamento RBAC e auditoria persistente
    de tentativas autorizadas e negadas.
 6. Integração real do frontend (`api_client.py`, `visao_geral.py`, `estudantes.py`, `assistente_ia.py`)
    acoplado ao `TestClient`, incluindo estado sem previsões e indisponibilidade.
@@ -925,7 +925,9 @@ def test_fase7_integracao_frontend_com_backend_e_estado_sem_previsoes(
             def gerar_resposta(self, requisicao) -> RespostaAssistenteLLM:
                 assert requisicao.historico_mensagens[0].conteudo == "Mostre o histórico."
                 if requisicao.documentos_anexados:
-                    assert requisicao.documentos_anexados[0].nome_arquivo == "taxas.csv"
+                    # LGPD: o nome do arquivo original não segue ao provedor.
+                    assert requisicao.sanitizacao_aplicada is True
+                    assert requisicao.documentos_anexados[0].nome_arquivo == "documento_1.csv"
                     assert "A | 72" in requisicao.documentos_anexados[0].conteudo
                 return RespostaAssistenteLLM(
                     provedor=self.nome_provedor,

@@ -77,8 +77,8 @@ def possui_sessao_api_ativa() -> bool:
 
 
 def _timeout_resposta_assistente() -> float:
-    """Espera o limite configurado no Ollama e uma margem para o backend responder."""
-    timeout_modelo = float(os.environ.get("ASSISTENTE_OLLAMA_TIMEOUT_SEGUNDOS", "180"))
+    """Espera o limite configurado para o provedor de IA e uma margem para o backend responder."""
+    timeout_modelo = float(os.environ.get("ASSISTENTE_GROQ_TIMEOUT_SEGUNDOS", "30"))
     return timeout_modelo + 30.0
 
 
@@ -218,7 +218,7 @@ def requisitar_api(
             status_code=504,
             erro=(
                 "O backend excedeu o tempo de espera para responder. "
-                "O modelo local pode ainda estar processando; tente novamente em instantes."
+                "O serviço de IA pode ainda estar processando; tente novamente em instantes."
             ),
             indisponivel=True,
         )
@@ -1190,9 +1190,9 @@ def consultar_assistente_ia_stream_api(
                     "A conexão com o assistente foi encerrada antes de concluir a resposta."
                 )
     except httpx.TimeoutException as exc:
-        raise RuntimeError("O tempo limite do Ollama foi excedido.") from exc
+        raise RuntimeError("O tempo limite do assistente de IA foi excedido.") from exc
     except httpx.RequestError as exc:
-        raise RuntimeError("Não foi possível conectar ao assistente local.") from exc
+        raise RuntimeError("Não foi possível conectar ao assistente de IA.") from exc
 
 
 # ==============================================================================

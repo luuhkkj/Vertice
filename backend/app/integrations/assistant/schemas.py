@@ -130,7 +130,7 @@ class StatusAssistenteResponse(BaseModel):
 
 
 class MensagemConversaLLM(BaseModel):
-    """Mensagem anterior da conversa enviada ao modelo local."""
+    """Mensagem anterior da conversa enviada ao provedor LLM."""
 
     papel: str = Field(..., pattern="^(user|assistant)$")
     conteudo: str = Field(..., min_length=1, max_length=8000)
@@ -144,7 +144,7 @@ class DocumentoAssistenteLLM(BaseModel):
 
 
 class RequisicaoAssistenteLLM(BaseModel):
-    """Entrada validada para invocação do provedor LLM local."""
+    """Entrada validada para invocação do provedor LLM."""
 
     pergunta_usuario: str = Field(..., min_length=2, max_length=2000)
     contexto: ContextoAssistenteEstruturado
@@ -156,10 +156,13 @@ class RequisicaoAssistenteLLM(BaseModel):
         default_factory=list,
         max_length=5,
     )
+    # Verdadeiro somente depois de `sanitizacao.sanitizar_requisicao`; provedores
+    # externos (Groq) recusam requisições com este campo falso.
+    sanitizacao_aplicada: bool = False
 
 
 class RespostaAssistenteLLM(BaseModel):
-    """Contrato abstrato de resposta estruturada de um futuro provedor LLM."""
+    """Contrato de resposta estruturada de um provedor LLM."""
 
     provedor: str
     modelo: Optional[str] = None

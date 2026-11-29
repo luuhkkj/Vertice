@@ -14,9 +14,10 @@ x-backend-env: &backend-env
   ALGORITHM: ${ALGORITHM:-HS256}
   ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
   ASSISTENTE_LLM_PROVEDOR: ${ASSISTENTE_LLM_PROVEDOR:-desativado}
-  ASSISTENTE_OLLAMA_BASE_URL: ${ASSISTENTE_OLLAMA_BASE_URL:-http://ollama:11434}
-  ASSISTENTE_OLLAMA_MODELO: ${ASSISTENTE_OLLAMA_MODELO:-qwen2.5:3b}
-  ASSISTENTE_OLLAMA_TIMEOUT_SEGUNDOS: ${ASSISTENTE_OLLAMA_TIMEOUT_SEGUNDOS:-180}
+  ASSISTENTE_GROQ_API_KEY: ${ASSISTENTE_GROQ_API_KEY:-}
+  ASSISTENTE_GROQ_BASE_URL: ${ASSISTENTE_GROQ_BASE_URL:-https://api.groq.com/openai/v1}
+  ASSISTENTE_GROQ_MODELO: ${ASSISTENTE_GROQ_MODELO:-}
+  ASSISTENTE_GROQ_TIMEOUT_SEGUNDOS: ${ASSISTENTE_GROQ_TIMEOUT_SEGUNDOS:-30}
   ASSISTENTE_CONTEXTO_CACHE_TTL_SEGUNDOS: ${ASSISTENTE_CONTEXTO_CACHE_TTL_SEGUNDOS:-120}
   ASSISTENTE_CONTEXTO_CACHE_MAX_ITENS: ${ASSISTENTE_CONTEXTO_CACHE_MAX_ITENS:-64}
 
@@ -74,13 +75,6 @@ services:
       retries: 5
       start_period: 15s
 
-  ollama:
-    image: ollama/ollama:latest
-    profiles: [ "assistente-local" ]
-    restart: unless-stopped
-    volumes:
-      - vertice_ollama_data:/root/.ollama
-
   frontend:
     build:
       context: "./frontend"
@@ -88,7 +82,7 @@ services:
     restart: unless-stopped
     environment:
       VERTICE_API_URL: ${VERTICE_API_URL:-http://backend:8000/api/v1}
-      ASSISTENTE_OLLAMA_TIMEOUT_SEGUNDOS: ${ASSISTENTE_OLLAMA_TIMEOUT_SEGUNDOS:-180}
+      ASSISTENTE_GROQ_TIMEOUT_SEGUNDOS: ${ASSISTENTE_GROQ_TIMEOUT_SEGUNDOS:-30}
     ports:
       - "${FRONTEND_PORT:-8501}:8501"
     depends_on:
@@ -103,4 +97,3 @@ services:
 
 volumes:
   vertice_postgres_data:
-  vertice_ollama_data:

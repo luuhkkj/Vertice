@@ -70,7 +70,25 @@ Vertice/
    - Etapa 2 (`POST /api/v1/importacoes/{lote_id}/confirmar`): efetiva inserções/atualizações em transação atômica única com rollback integral em falhas.
 5. **Anti-Data Leakage e Auditoria IA**:
    - Variáveis usadas em modelos externos passam por contrato fechado (`situacao_final` reservada exclusivamente como futuro alvo supervisionado; campos pós-desfecho, PII e variáveis desconhecidas sem contrato são rejeitados com `HTTP 422`).
-   - Solicitações de contexto IA e respostas do assistente usam indicadores reais com escopo autorizado e auditoria. O chat generativo usa Ollama local gratuito; não envia dados pedagógicos a provedores externos.
+   - Solicitações de contexto IA e respostas do assistente usam indicadores reais com escopo autorizado e auditoria. O chat generativo usa o Groq (serviço externo, camada gratuita) e só envia dados depois de uma sanitização LGPD (somente `codigo_anonimo`; CPF, e-mail, telefone e nomes conhecidos são mascarados). Com `ASSISTENTE_LLM_PROVEDOR=desativado` (padrão) nada é enviado.
+
+---
+
+## Assistente de IA em Produção (Render + Groq)
+
+O assistente usa o **Groq** (API compatível com OpenAI) como único provedor de IA. O código vem **seguro por padrão** (`ASSISTENTE_LLM_PROVEDOR=desativado`); para ativá-lo, cadastre estas variáveis no serviço do backend no Render (**Environment**):
+
+| Variável | Valor |
+| --- | --- |
+| `ASSISTENTE_LLM_PROVEDOR` | `groq` |
+| `ASSISTENTE_GROQ_API_KEY` | chave criada em console.groq.com (marque como *secret*; nunca commite) |
+| `ASSISTENTE_GROQ_MODELO` | ID do modelo (ex.: `llama-3.3-70b-versatile`) |
+
+Opcionais: `ASSISTENTE_GROQ_BASE_URL` (padrão `https://api.groq.com/openai/v1`, HTTPS obrigatório em produção) e `ASSISTENTE_GROQ_TIMEOUT_SEGUNDOS` (padrão `30`). Em produção, o backend **não inicia** com `groq` sem chave, sem modelo ou sem HTTPS.
+
+- **O Ollama não é necessário** nesse deploy (Render free e Streamlit Community Cloud não o suportam).
+- **LGPD:** antes de qualquer envio, o backend usa apenas `codigo_anonimo`, mascara CPF, e-mail, telefone e matrícula em texto livre (pergunta, histórico e documentos anexados) e troca nomes de usuários conhecidos por códigos. A auditoria registra o provedor usado e que a sanitização foi aplicada, sem gravar texto. Nomes de estudantes digitados à mão em texto livre não podem ser detectados automaticamente: por isso o frontend orienta a **não digitar dados pessoais**.
+- **Limite gratuito:** ao atingir o limite do Groq, o assistente informa o erro (HTTP 429) e orienta tentar novamente.
 
 ---
 

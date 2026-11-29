@@ -30,8 +30,13 @@ from app.integrations.assistant.models import (
     ResultadoAutorizacaoIA,
     TipoContextoAssistente,
 )
-from app.integrations.assistant.ollama import ProvedorLLMOllama
+from app.integrations.assistant.groq import ProvedorLLMGroq
 from app.integrations.assistant.repository import AssistantAuditRepository
+from app.integrations.assistant.sanitizacao import (
+    Sanitizador,
+    carregar_nomes_conhecidos,
+    sanitizar_requisicao,
+)
 from app.integrations.assistant.schemas import (
     AuditoriaConsultaIAResponse,
     ContextoAssistenteEstruturado,
@@ -73,11 +78,13 @@ DIRETRIZES_INTERPRETACAO_PADRAO: list[str] = [
 
 
 def _criar_provedor_llm_padrao() -> ProvedorLLMBase:
-    if settings.ASSISTENTE_LLM_PROVEDOR == "ollama":
-        return ProvedorLLMOllama(
-            base_url=settings.ASSISTENTE_OLLAMA_BASE_URL,
-            modelo=settings.ASSISTENTE_OLLAMA_MODELO,
-            timeout_segundos=settings.ASSISTENTE_OLLAMA_TIMEOUT_SEGUNDOS,
+    if settings.ASSISTENTE_LLM_PROVEDOR == "groq":
+        chave = settings.ASSISTENTE_GROQ_API_KEY
+        return ProvedorLLMGroq(
+            api_key=chave.get_secret_value() if chave else "",
+            base_url=settings.ASSISTENTE_GROQ_BASE_URL,
+            modelo=settings.ASSISTENTE_GROQ_MODELO,
+            timeout_segundos=settings.ASSISTENTE_GROQ_TIMEOUT_SEGUNDOS,
         )
     return ProvedorLLMNaoConfigurado()
 
@@ -329,18 +336,20 @@ class AssistenteContextoService:
             provedor_llm_configurado=configurado,
             provedor_nome=prov.nome_provedor,
             modo_operacao=(
-                "ollama_local_configurado"
+                f"{prov.nome_provedor}_configurado"
                 if configurado
                 else "somente_contexto_auditado_sem_llm"
             ),
             niveis_contexto_suportados=[t.value for t in TipoContextoAssistente],
             auditoria_ativa=True,
             mensagem=(
-                "Modelo Ollama local configurado; as consultas permanecem no ambiente local."
+                "Provedor de IA externo (Groq) configurado; as perguntas são "
+                "processadas por um serviço externo após a remoção de dados pessoais."
                 if configurado
                 else (
-                    "Contexto autorizado e auditoria ativos. Configure o Ollama local "
-                    "e um modelo gratuito para habilitar respostas generativas."
+                    "Contexto autorizado e auditoria ativos. Configure o provedor Groq "
+                    "(ASSISTENTE_LLM_PROVEDOR=groq, ASSISTENTE_GROQ_API_KEY e "
+                    "ASSISTENTE_GROQ_MODELO) para habilitar respostas generativas."
                 )
             ),
         )
@@ -814,6 +823,48 @@ class AssistenteContextoService:
         )
 
     @staticmethod
+    def preparar_requisicao_llm(
+        db: Session,
+        solicitacao: SolicitacaoContextoAssistente,
+        pergunta_usuario: str,
+        usuario: Usuario,
+        provedor: Optional[ProvedorLLMBase] = None,
+        historico_mensagens: Optional[list[MensagemConversaLLM]] = None,
+        documentos_anexados: Optional[list[DocumentoAssistenteLLM]] = None,
+    ) -> tuple[ProvedorLLMBase, RequisicaoAssistenteLLM]:
+        """
+        Monta o contexto auditado, SANITIZA a requisição (LGPD) e registra na auditoria
+        qual provedor será usado e que a sanitização foi aplicada. Todo envio ao provedor
+        (inclusive streaming e anexos) deve passar por aqui.
+        """
+        contexto, _ = AssistenteContextoService.obter_ou_construir_contexto_autorizado(
+            db=db,
+            solicitacao=solicitacao,
+            usuario=usuario,
+        )
+        prov = provedor or _criar_provedor_llm_padrao()
+        requisicao = RequisicaoAssistenteLLM(
+            pergunta_usuario=pergunta_usuario,
+            contexto=contexto,
+            historico_mensagens=historico_mensagens or [],
+            documentos_anexados=documentos_anexados or [],
+        )
+        sanitizador = Sanitizador(
+            carregar_nomes_conhecidos(db, contexto.metadados.escola_id, usuario)
+        )
+        requisicao = sanitizar_requisicao(requisicao, sanitizador)
+        if prov.esta_configurado():
+            AssistantAuditRepository.registrar_uso_llm(
+                db=db,
+                auditoria_id=contexto.metadados.auditoria_id,
+                provedor=prov.nome_provedor,
+                modelo=getattr(prov, "modelo", None),
+                sanitizacao_aplicada=requisicao.sanitizacao_aplicada,
+                campos_mascarados=dict(sanitizador.contadores),
+            )
+        return prov, requisicao
+
+    @staticmethod
     def consultar_com_provedor(
         db: Session,
         solicitacao: SolicitacaoContextoAssistente,
@@ -824,22 +875,19 @@ class AssistenteContextoService:
         documentos_anexados: Optional[list[DocumentoAssistenteLLM]] = None,
     ) -> RespostaAssistenteLLM:
         """
-        Prepara contexto auditado e delega para `ProvedorLLMBase`.
-        O provedor padrão usa Ollama local quando configurado; sem ele, falha explicitamente (503).
+        Prepara contexto auditado e sanitizado e delega para `ProvedorLLMBase`.
+        O provedor padrão é o Groq quando configurado; sem ele, falha explicitamente (503).
         """
-        contexto, _ = AssistenteContextoService.obter_ou_construir_contexto_autorizado(
+        prov, requisicao = AssistenteContextoService.preparar_requisicao_llm(
             db=db,
             solicitacao=solicitacao,
-            usuario=usuario,
-        )
-        prov = provedor or _criar_provedor_llm_padrao()
-        req = RequisicaoAssistenteLLM(
             pergunta_usuario=pergunta_usuario,
-            contexto=contexto,
-            historico_mensagens=historico_mensagens or [],
-            documentos_anexados=documentos_anexados or [],
+            usuario=usuario,
+            provedor=provedor,
+            historico_mensagens=historico_mensagens,
+            documentos_anexados=documentos_anexados,
         )
-        return prov.gerar_resposta(req)
+        return prov.gerar_resposta(requisicao)
 
     @staticmethod
     def listar_auditoria(
