@@ -8,14 +8,13 @@ Plataforma educacional orientada a dados para acompanhamento longitudinal de est
 
 - **Backend API (`backend/`)**: FastAPI, Pydantic v2, SQLAlchemy 2 (`postgresql+psycopg`) e migrações versionadas com Alembic.
 - **Banco de Dados**: PostgreSQL 16 (produção/homologação e suíte de integração dedicada em banco isolado `*_test`).
-- **Frontend Web (`Frontend vertice/`)**: Aplicação Streamlit integrada integralmente à API REST via `Frontend vertice/data/api_client.py` (sem dados mockados nas telas de produção).
-- **CI/CD e Containers**: `docker-compose.yml`, `backend/Dockerfile`, `Frontend vertice/Dockerfile` e `.github/workflows/ci.yml`.
+- **Frontend Web (`frontend/`)**: Aplicação Streamlit integrada integralmente à API REST via `frontend/data/api_client.py` (sem dados mockados nas telas de produção).
+- **CI/CD e Containers**: `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile` e `.github/workflows/ci.yml`.
 
 ## AV3 — Análises de Negócios com Uso de Big Data
 
 **Problema de negócio:** identificar cedo alunos em risco de **reprovação** e **evasão** escolar, base do sistema Vértice.
-**Integrantes:**Camila Gomes Faleiro, Matheus Philip Sandes Nepomuceno, Rafael Araujo Valério e Yan Lucas Cunha Santa Izabel
- · **Entrega:** 04/12/2026, 12:00.
+**Integrantes:** Camila Gomes Faleiro, Matheus Philip Sandes Nepomuceno, Rafael Araujo Valério e Yan Lucas Cunha Santa Izabel
 
 ### Base de dados
 | Item | Informação |
@@ -23,14 +22,31 @@ Plataforma educacional orientada a dados para acompanhamento longitudinal de est
 | Nome | **Student Performance** (UCI Machine Learning Repository) |
 | Link | https://archive.ics.uci.edu/dataset/320/student+performance |
 | Download usado | https://archive.ics.uci.edu/static/public/320/student+performance.zip |
-| Data de acesso | _(preencher: data em que o notebook 01 foi executado com download real)_ |
+| Data de acesso | 02/12/2026 |
 | Arquivos usados | `student-mat.csv` (Matemática) e `student-por.csv` (Português) |
 | Registros × variáveis | 395 + 649 = **1.044** registros × 33 variáveis originais (+ `disciplina`, criada por nós) |
 | Tamanho | ≈ 147 KB (CSVs brutos) — base inteira processada, sem amostragem e sem duplicação artificial |
+| Volume efetivamente processado | 1.044 registros (100% da base). Arquivo tratado: `data/estudantes_tratado.parquet` (1.044 linhas × 38 colunas, ≈ 40 KB) |
 | Licença | CC BY 4.0 (conforme a página do dataset na UCI) |
 | Citação | Cortez, P. (2008). *Student Performance* [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5TG7T |
 
 > ⚠️ **Os arquivos brutos NÃO estão no repositório.** O notebook `01` baixa os dados da UCI por código e os salva em `data/raw/` (ignorada pelo Git).
+
+### Ambiente de execução (análise AV3)
+
+| Ferramenta | Versão |
+|---|---|
+| Python | 3.11 ou superior |
+| pandas | ≥ 2.2 |
+| numpy | ≥ 1.26 |
+| matplotlib | ≥ 3.8 |
+| seaborn | ≥ 0.13 |
+| scipy | ≥ 1.11 |
+| statsmodels | ≥ 0.14 |
+| pyarrow | ≥ 15 |
+| jupyter / nbconvert / ipykernel | ≥ 1.0 / ≥ 7 / ≥ 6 |
+
+As dependências estão em [`notebooks/requirements.txt`](notebooks/requirements.txt) (versões mínimas aceitas). Para instalar: `pip install -r notebooks/requirements.txt`.
 
 ### Organização dos arquivos de análise
 ```
@@ -41,7 +57,7 @@ notebooks/
   03_estatistica.ipynb                    # testes de hipótese, regressões e robustez
   requirements.txt                        # dependências da análise (Python 3.11+)
 data/
-  estudantes_tratado.parquet              # ÚNICO arquivo final tratado (gerado pelo notebook 01)
+  estudantes_tratado.parquet              # arquivo final tratado, lido pelos notebooks 02 e 03 (gerado pelo notebook 01)
   raw/                                    # CSVs baixados (não versionados)
 resultados/
   tabelas/   # CSVs: prefixo 01_/02_/03_ = notebook que gerou a tabela
@@ -71,6 +87,7 @@ jupyter nbconvert --to notebook --execute --inplace 02_exploratoria.ipynb
 jupyter nbconvert --to notebook --execute --inplace 03_estatistica.ipynb
 ```
 > Caso o PowerShell bloqueie a ativação da `.venv`, execute antes uma única vez: `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`.
+
 **Ordem obrigatória: 01 → 02 → 03** (02 e 03 leem `data/estudantes_tratado.parquet`). No Colab, basta enviar a pasta/clonar o repo e executar os notebooks na mesma ordem. Se a UCI estiver fora do ar, defina `AV3_DADOS_LOCAL` apontando para uma pasta com os dois CSVs.
 
 > O `requirements.txt` da **raiz** é do frontend Streamlit do Vértice; as dependências da análise ficam em `notebooks/requirements.txt`.
@@ -86,6 +103,16 @@ jupyter nbconvert --to notebook --execute --inplace 03_estatistica.ipynb
 | Normalização | Não aplicada ao arquivo; z-score somente dentro das regressões |
 | `situacao_final` | Regra própria: Evadido (frequência < 75% **ou** nota T3 = 0), Reprovado (T3 < 5), Aprovado (demais). Depende só de T3 e frequência, evitando circularidade com T1 |
 
+### Resultados e relação com o código
+
+Cada arquivo de `resultados/` é gerado por um notebook e identificado pelo prefixo do nome.
+
+| Notebook | O que produz | Tabelas (`resultados/tabelas/`) | Figuras (`resultados/figuras/`) |
+|---|---|---|---|
+| `01_importacao_qualidade_limpeza.ipynb` | Diagnóstico de qualidade, tratamento e arquivo `.parquet` | `01_*.csv` (volume da base, nulos e tipos, zeros em G2/G3, evidência de abandono, outliers e antes/depois de faltas, idade, sobreposição MAT×POR, regras de `situacao_final`, resumo da limpeza) | `01_idade.png`, `01_outliers_faltas.png`, `01_zeros_g3.png` |
+| `02_exploratoria.ipynb` | Análise exploratória e descritivas | `02_*.csv` (distribuição da situação final, descritivas, médias por situação, situação por faixa de T1 e por variável, correlação de Spearman, composição da evasão) | `02_boxplots_situacao.png`, `02_correlacao.png`, `02_faixa_t1.png`, `02_situacao_final.png`, `02_situacao_por_categorias.png` |
+| `03_estatistica.ipynb` | Testes de hipótese, regressões e robustez | `03_*.csv` (Mann-Whitney da T1, qui-quadrado, Spearman e OLS da T3, regressão logística com odds ratio, recortes usados, robustez sem sobreposição) | `03_odds_ratio.png` |
+
 ### Estrutura Principal do Repositório
 
 ```text
@@ -96,6 +123,9 @@ Vertice/
 ├── docker-compose.yml               # Orquestração PostgreSQL (isolado) + Migrate + Backend + Frontend
 ├── docker-compose.postgres-local.yml # Override opcional expondo PostgreSQL apenas em 127.0.0.1
 ├── pyproject.toml                   # Configuração global do linter Ruff (Python 3.12)
+├── notebooks/                       # Análise AV3 (notebooks 01–03 e requirements.txt)
+├── data/                            # Arquivo tratado em .parquet (dados brutos baixados em data/raw/)
+├── resultados/                      # Tabelas e figuras geradas pelos notebooks
 ├── docs/
 │   ├── INSTALACAO_E_COLD_START.md   # Guia de instalação e bootstrap do zero
 │   ├── MANUTENCAO_E_DESENVOLVIMENTO.md # Fluxo de desenvolvimento, Alembic, backup e deploy
@@ -121,7 +151,7 @@ Vertice/
 │   ├── requirements.txt
 │   ├── requirements-dev.txt         # Inclui Ruff para lint local e CI
 │   └── tests/                       # Suíte SQLite, paridade OpenAPI e tests/postgres/
-└── Frontend vertice/
+└── frontend/
     ├── app.py                       # Ponto de entrada Streamlit e roteamento por papel
     ├── config.py                    # Configuração de `VERTICE_API_URL`
     ├── components/                  # Auth UI, cards, chat, filtros, gráficos, layout, tabelas
@@ -149,7 +179,7 @@ Vertice/
 
 ---
 
-## Assistente de IA em Produção (Render + Groq)
+## Assistente de IA (Render + Groq)
 
 O assistente usa o **Groq** (API compatível com OpenAI) como único provedor de IA. O código vem **seguro por padrão** (`ASSISTENTE_LLM_PROVEDOR=desativado`); para ativá-lo, cadastre estas variáveis no serviço do backend no Render (**Environment**):
 
@@ -157,11 +187,10 @@ O assistente usa o **Groq** (API compatível com OpenAI) como único provedor de
 | --- | --- |
 | `ASSISTENTE_LLM_PROVEDOR` | `groq` |
 | `ASSISTENTE_GROQ_API_KEY` | chave criada em console.groq.com (marque como *secret*; nunca commite) |
-| `ASSISTENTE_GROQ_MODELO` | ID do modelo (ex.: `llama-3.3-70b-versatile`) |
+| `ASSISTENTE_GROQ_MODELO` | ID do modelo (ex.: `openai/gpt-oss-120b`) |
 
 Opcionais: `ASSISTENTE_GROQ_BASE_URL` (padrão `https://api.groq.com/openai/v1`, HTTPS obrigatório em produção) e `ASSISTENTE_GROQ_TIMEOUT_SEGUNDOS` (padrão `30`). Em produção, o backend **não inicia** com `groq` sem chave, sem modelo ou sem HTTPS.
 
-- **O Ollama não é necessário** nesse deploy (Render free e Streamlit Community Cloud não o suportam).
 - **LGPD:** antes de qualquer envio, o backend usa apenas `codigo_anonimo`, mascara CPF, e-mail, telefone e matrícula em texto livre (pergunta, histórico e documentos anexados) e troca nomes de usuários conhecidos por códigos. A auditoria registra o provedor usado e que a sanitização foi aplicada, sem gravar texto. Nomes de estudantes digitados à mão em texto livre não podem ser detectados automaticamente: por isso o frontend orienta a **não digitar dados pessoais**.
 - **Limite gratuito:** ao atingir o limite do Groq, o assistente informa o erro (HTTP 429) e orienta tentar novamente.
 
@@ -246,10 +275,10 @@ uvicorn app.main:app --reload --port 8000
 
 ### 2. Frontend Streamlit
 
-Em outro terminal (com ambiente virtual que possua as dependências de `Frontend vertice/requirements.txt`):
+Em outro terminal (com ambiente virtual que possua as dependências de `frontend/requirements.txt`):
 
 ```powershell
-cd "Frontend vertice"
+cd frontend
 pip install -r requirements.txt
 $env:VERTICE_API_URL = "http://127.0.0.1:8000/api/v1"
 streamlit run app.py
@@ -263,7 +292,7 @@ streamlit run app.py
 
 ```powershell
 # A partir da raiz do repositório (após instalar backend/requirements-dev.txt)
-ruff check backend "Frontend vertice"
+ruff check backend frontend
 ```
 
 ### 2. Suíte Principal (SQLite em memória, sem dependência externa)
