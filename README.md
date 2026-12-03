@@ -49,14 +49,28 @@ resultados/
 ```
 
 ### Como reproduzir
+
+#### Alternativa A — Linux / macOS / Git Bash (`bash`)
 ```bash
-python -m venv .venv && source .venv/bin/activate        # Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate
 pip install -r notebooks/requirements.txt
 cd notebooks
 jupyter nbconvert --to notebook --execute --inplace 01_importacao_qualidade_limpeza.ipynb
 jupyter nbconvert --to notebook --execute --inplace 02_exploratoria.ipynb
 jupyter nbconvert --to notebook --execute --inplace 03_estatistica.ipynb
 ```
+
+#### Alternativa B — Windows (`PowerShell`)
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r notebooks/requirements.txt
+cd notebooks
+jupyter nbconvert --to notebook --execute --inplace 01_importacao_qualidade_limpeza.ipynb
+jupyter nbconvert --to notebook --execute --inplace 02_exploratoria.ipynb
+jupyter nbconvert --to notebook --execute --inplace 03_estatistica.ipynb
+```
+> Caso o PowerShell bloqueie a ativação da `.venv`, execute antes uma única vez: `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`.
 **Ordem obrigatória: 01 → 02 → 03** (02 e 03 leem `data/estudantes_tratado.parquet`). No Colab, basta enviar a pasta/clonar o repo e executar os notebooks na mesma ordem. Se a UCI estiver fora do ar, defina `AV3_DADOS_LOCAL` apontando para uma pasta com os dois CSVs.
 
 > O `requirements.txt` da **raiz** é do frontend Streamlit do Vértice; as dependências da análise ficam em `notebooks/requirements.txt`.
