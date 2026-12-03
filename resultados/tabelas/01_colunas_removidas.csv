@@ -1,0 +1,8 @@
+﻿coluna removida,justificativa
+famsize,Tamanho da família: relação fraca/indireta com o problema; usada só na chave de sobreposição.
+Pstatus,Situação conjugal dos pais: baixa relevância pedagógica direta; usada só na chave.
+Mjob,Profissão da mãe (5 categorias): alta cardinalidade e já capturada por Medu; usada só na chave.
+Fjob,Profissão do pai (5 categorias): idem Mjob; usada só na chave.
+reason,Motivo da escolha da escola: não é um fator de risco acionável pela gestão.
+guardian,Responsável legal: baixa variabilidade e relevância.
+nursery,Frequentou creche: efeito muito distante no tempo; usada só na chave.

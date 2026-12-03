@@ -1,0 +1,11 @@
+﻿,valor
+Q1,0.0
+Q3,6.0
+IQR,6.0
+"cerca superior (Q3+1,5·IQR)",15.0
+máximo,75.0
+mediana,2.0
+média,4.43
+assimetria,3.74
+outliers (n),54.0
+outliers (%),5.2

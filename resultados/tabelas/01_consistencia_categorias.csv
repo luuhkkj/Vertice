@@ -1,0 +1,33 @@
+﻿coluna,tipo,domínio esperado,valores fora do domínio,espaços extras
+school,categórica,"['GP', 'MS']",0,0
+sex,categórica,"['F', 'M']",0,0
+address,categórica,"['R', 'U']",0,0
+famsize,categórica,"['GT3', 'LE3']",0,0
+Pstatus,categórica,"['A', 'T']",0,0
+Mjob,categórica,"['at_home', 'health', 'other', 'services', 'teacher']",0,0
+Fjob,categórica,"['at_home', 'health', 'other', 'services', 'teacher']",0,0
+reason,categórica,"['course', 'home', 'other', 'reputation']",0,0
+guardian,categórica,"['father', 'mother', 'other']",0,0
+schoolsup,categórica,"['no', 'yes']",0,0
+famsup,categórica,"['no', 'yes']",0,0
+paid,categórica,"['no', 'yes']",0,0
+activities,categórica,"['no', 'yes']",0,0
+nursery,categórica,"['no', 'yes']",0,0
+higher,categórica,"['no', 'yes']",0,0
+internet,categórica,"['no', 'yes']",0,0
+romantic,categórica,"['no', 'yes']",0,0
+Medu,numérica,"[0, 4]",0,0
+Fedu,numérica,"[0, 4]",0,0
+traveltime,numérica,"[1, 4]",0,0
+studytime,numérica,"[1, 4]",0,0
+failures,numérica,"[0, 3]",0,0
+famrel,numérica,"[1, 5]",0,0
+freetime,numérica,"[1, 5]",0,0
+goout,numérica,"[1, 5]",0,0
+Dalc,numérica,"[1, 5]",0,0
+Walc,numérica,"[1, 5]",0,0
+health,numérica,"[1, 5]",0,0
+absences,numérica,"[0, 93]",0,0
+G1,numérica,"[0, 20]",0,0
+G2,numérica,"[0, 20]",0,0
+G3,numérica,"[0, 20]",0,0

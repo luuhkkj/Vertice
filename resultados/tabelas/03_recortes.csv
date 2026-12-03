@@ -1,0 +1,4 @@
+﻿recorte,onde é usado,n,limitação
+Base completa (MAT+POR),"Notebooks 01, 02; qui-quadrado; Kruskal-Wallis; logística",1044,Linhas de um mesmo aluno em 2 disciplinas não são independentes (≈ 382 pares).
+Apenas T3 > 0,Spearman com T3; OLS de T3,991,Exclui os 53 alunos com T3 = 0 (abandono): a análise de desempenho não os representa.
+Sem sobreposição MAT×POR,Robustez (seção 6),674,Chave de 13 atributos é aproximada; pode unir alunos diferentes.

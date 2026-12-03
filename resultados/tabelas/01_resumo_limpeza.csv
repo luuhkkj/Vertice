@@ -1,0 +1,10 @@
+﻿,ANTES (união bruta),DEPOIS (tratado)
+linhas,1044,1044
+colunas,34,38
+nulos,0,0
+duplicatas,0,0
+zeros em G3,53,53
+outliers de faltas (IQR),54,0
+idades ≥ 20,14,14
+escala das notas,0–20,0–10
+observação,—,zeros preservados + 4 flags; faltas winsorizadas em coluna nova; 7 colunas removidas; 'nota_t3_valida' tem NaN por desenho

@@ -22,3 +22,6 @@ htmlcov/
 
 # Logs
 *.log
+
+data/raw/
+.ipynb_checkpoints/

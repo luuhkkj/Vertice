@@ -11,6 +11,67 @@ Plataforma educacional orientada a dados para acompanhamento longitudinal de est
 - **Frontend Web (`Frontend vertice/`)**: Aplicação Streamlit integrada integralmente à API REST via `Frontend vertice/data/api_client.py` (sem dados mockados nas telas de produção).
 - **CI/CD e Containers**: `docker-compose.yml`, `backend/Dockerfile`, `Frontend vertice/Dockerfile` e `.github/workflows/ci.yml`.
 
+## AV3 — Análises de Negócios com Uso de Big Data
+
+**Problema de negócio:** identificar cedo alunos em risco de **reprovação** e **evasão** escolar, base do sistema Vértice.
+**Integrantes:**Camila Gomes Faleiro, Matheus Philip Sandes Nepomuceno, Rafael Araujo Valério e Yan Lucas Cunha Santa Izabel
+ · **Entrega:** 04/12/2026, 12:00.
+
+### Base de dados
+| Item | Informação |
+|---|---|
+| Nome | **Student Performance** (UCI Machine Learning Repository) |
+| Link | https://archive.ics.uci.edu/dataset/320/student+performance |
+| Download usado | https://archive.ics.uci.edu/static/public/320/student+performance.zip |
+| Data de acesso | _(preencher: data em que o notebook 01 foi executado com download real)_ |
+| Arquivos usados | `student-mat.csv` (Matemática) e `student-por.csv` (Português) |
+| Registros × variáveis | 395 + 649 = **1.044** registros × 33 variáveis originais (+ `disciplina`, criada por nós) |
+| Tamanho | ≈ 147 KB (CSVs brutos) — base inteira processada, sem amostragem e sem duplicação artificial |
+| Licença | CC BY 4.0 (conforme a página do dataset na UCI) |
+| Citação | Cortez, P. (2008). *Student Performance* [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5TG7T |
+
+> ⚠️ **Os arquivos brutos NÃO estão no repositório.** O notebook `01` baixa os dados da UCI por código e os salva em `data/raw/` (ignorada pelo Git).
+
+### Organização dos arquivos de análise
+```
+notebooks/
+  legado/: primeira versão da análise e gerador do CSV de importação do Vértice; o tratamento final está nos notebooks 01–03
+  01_importacao_qualidade_limpeza.ipynb   # baixa dados, mostra problemas de qualidade, trata e gera o .parquet
+  02_exploratoria.ipynb                   # análise exploratória
+  03_estatistica.ipynb                    # testes de hipótese, regressões e robustez
+  requirements.txt                        # dependências da análise (Python 3.11+)
+data/
+  estudantes_tratado.parquet              # ÚNICO arquivo final tratado (gerado pelo notebook 01)
+  raw/                                    # CSVs baixados (não versionados)
+resultados/
+  tabelas/   # CSVs: prefixo 01_/02_/03_ = notebook que gerou a tabela
+  figuras/   # PNGs: mesmo prefixo
+```
+
+### Como reproduzir
+```bash
+python -m venv .venv && source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r notebooks/requirements.txt
+cd notebooks
+jupyter nbconvert --to notebook --execute --inplace 01_importacao_qualidade_limpeza.ipynb
+jupyter nbconvert --to notebook --execute --inplace 02_exploratoria.ipynb
+jupyter nbconvert --to notebook --execute --inplace 03_estatistica.ipynb
+```
+**Ordem obrigatória: 01 → 02 → 03** (02 e 03 leem `data/estudantes_tratado.parquet`). No Colab, basta enviar a pasta/clonar o repo e executar os notebooks na mesma ordem. Se a UCI estiver fora do ar, defina `AV3_DADOS_LOCAL` apontando para uma pasta com os dois CSVs.
+
+> O `requirements.txt` da **raiz** é do frontend Streamlit do Vértice; as dependências da análise ficam em `notebooks/requirements.txt`.
+
+### Principais decisões de tratamento (detalhe no notebook 01)
+| Problema | Decisão |
+|---|---|
+| G3 = 0 (53) e G2 = 0 (20) | Mantidos e **sinalizados** (`flag_abandono`, `flag_t2_zero`); `nota_t3_valida` exclui os zeros em análises de desempenho |
+| Faltas até 75 (54 outliers pelo IQR) | Original mantido; criada `ausencias_win` (limitada à cerca do IQR = 15) |
+| Idade 20–22 (14 alunos) | Mantidos e sinalizados (`flag_idade_20mais`) |
+| Alunos em MAT e POR (≈ 382 pares) | Linhas tratadas como independentes, com `flag_aluno_em_ambas` e análise de robustez sem a sobreposição |
+| Escala 0–20 | Convertida para 0–10 (÷ 2) |
+| Normalização | Não aplicada ao arquivo; z-score somente dentro das regressões |
+| `situacao_final` | Regra própria: Evadido (frequência < 75% **ou** nota T3 = 0), Reprovado (T3 < 5), Aprovado (demais). Depende só de T3 e frequência, evitando circularidade com T1 |
+
 ### Estrutura Principal do Repositório
 
 ```text

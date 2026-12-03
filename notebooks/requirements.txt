@@ -1,0 +1,11 @@
+# Requisitos da ANÁLISE AV3. Python 3.11 ou superior.
+pandas>=2.2
+numpy>=1.26
+matplotlib>=3.8
+seaborn>=0.13
+scipy>=1.11
+statsmodels>=0.14
+pyarrow>=15
+jupyter>=1.0
+nbconvert>=7
+ipykernel>=6
